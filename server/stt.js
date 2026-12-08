@@ -33,7 +33,7 @@ router.post('/stt', express.text({ type: 'text/plain', limit: '6mb' }), async (r
         form.append('model', model);
         form.append('response_format', 'json');
         form.append('temperature', '0');
-        form.append('prompt', 'Jarvis, ஜார்விஸ்');
+       
         const language = LANGS[req.query.lang];
         if (language) form.append('language', language);
 
