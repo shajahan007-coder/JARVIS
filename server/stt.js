@@ -1,11 +1,11 @@
 const express = require('express');
+const { File } = require('node:buffer');
 
 const router = express.Router();
 
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
-const LANGS = { en: 'en', ta: 'ta' }; // "tanglish" is left to Whisper's auto-detect
+const LANGS = { en: 'en', ta: 'ta' };
 
-// Base64 WAV in a text/plain body: the global JSON parser skips it, and RN needs no multipart code
 router.post('/stt', express.text({ type: 'text/plain', limit: '6mb' }), async (req, res) => {
     try {
         if (typeof req.body !== 'string' || req.body.length < 200) {
@@ -24,11 +24,12 @@ router.post('/stt', express.text({ type: 'text/plain', limit: '6mb' }), async (r
         const apiKey = process.env.STT_API_KEY || process.env.LLM_API_KEY;
         const model = process.env.STT_MODEL || 'whisper-large-v3-turbo';
 
+        if (!baseUrl || !apiKey) {
+            return res.status(500).json({ error: 'STT_BASE_URL / STT_API_KEY not configured on server' });
+        }
+
         const form = new FormData();
-        form.append('file', new Blob([audio], { type: 'audio/wav' }), 'speech.wav');
-        form.append('model', model);
-        form.append('response_format', 'json');
-        form.append('temperature', '0');
+        form.append('file', new File([audio], 'speech.wav', { type: 'audio/wav' }));
         form.append('model', model);
         form.append('response_format', 'json');
         form.append('temperature', '0');
@@ -45,14 +46,15 @@ router.post('/stt', express.text({ type: 'text/plain', limit: '6mb' }), async (r
 
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-            console.error('STT error:', response.status, JSON.stringify(data).slice(0, 200));
-            return res.status(502).json({ error: 'Speech recognition failed' });
+            const detail = data?.error?.message || JSON.stringify(data).slice(0, 180);
+            console.error('STT error:', response.status, detail);
+            return res.status(502).json({ error: `STT (${response.status}): ${detail}` });
         }
 
         res.json({ text: String(data.text || '').trim() });
     } catch (err) {
         console.error('STT Error:', err.message);
-        res.status(500).json({ error: 'Speech recognition failed' });
+        res.status(500).json({ error: `STT Error: ${err.message}` });
     }
 });
 
