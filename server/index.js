@@ -14,7 +14,7 @@ const { router: authRouter, requireAuth } = require('./auth');
 app.use('/auth', authRouter);
 app.get("/health", (_req, res) => res.json({ ok: true }));
 app.use(requireAuth); // every route registered below this line needs a valid login
-
+app.use(require('./stt'));
 
 const { LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, MONGO_URI } = process.env;
 
